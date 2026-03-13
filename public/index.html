@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藥袋辨識系統</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0f1a;
+    --panel: #111827;
+    --border: #1e2d45;
+    --accent: #00d4aa;
+    --accent2: #0096ff;
+    --warn: #ff6b35;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --card: #162032;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans TC', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,170,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,170,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 900px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .badge {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 4px 12px;
+    border-radius: 2px;
+    margin-bottom: 16px;
+    opacity: 0.8;
+  }
+
+  h1 {
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 700;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.2;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    margin-top: 8px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 12px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: var(--panel);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(0,212,170,0.05) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,212,170,0.04);
+    transform: translateY(-2px);
+  }
+
+  .upload-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    display: block;
+    filter: drop-shadow(0 0 12px rgba(0,212,170,0.4));
+  }
+
+  .upload-zone h3 {
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  .upload-zone p {
+    color: var(--muted);
+    font-size: 13px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  #fileInput { display: none; }
+
+  .preview-container {
+    display: none;
+    margin-top: 24px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    position: relative;
+  }
+
+  .preview-container img {
+    width: 100%;
+    max-height: 300px;
+    object-fit: contain;
+    background: #0a0f1a;
+    display: block;
+  }
+
+  .preview-clear {
+    position: absolute;
+    top: 8px; right: 8px;
+    background: rgba(0,0,0,0.7);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+  }
+
+  .preview-clear:hover { background: rgba(255,107,53,0.4); }
+
+  /* Button */
+  .btn-analyze {
+    width: 100%;
+    margin-top: 20px;
+    padding: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 8px;
+    color: #0a0f1a;
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: none;
+  }
+
+  .btn-analyze:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(0,212,170,0.3);
+  }
+
+  .btn-analyze:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* Loading */
+  .loading {
+    display: none;
+    text-align: center;
+    padding: 48px;
+    color: var(--muted);
+  }
+
+  .spinner {
+    width: 40px; height: 40px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 16px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading p {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2px;
+  }
+
+  /* Results */
+  #results { display: none; margin-top: 32px; }
+
+  .section-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Medicine cards */
+  .medicine-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .medicine-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.4s ease forwards;
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  .medicine-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .medicine-name {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 14px;
+    color: #fff;
+    line-height: 1.4;
+  }
+
+  .med-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+
+  .med-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    min-width: 48px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .med-value {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .tag {
+    display: inline-block;
+    background: rgba(0,212,170,0.12);
+    color: var(--accent);
+    border: 1px solid rgba(0,212,170,0.25);
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+  }
+
+  .tag.warn {
+    background: rgba(255,107,53,0.1);
+    color: var(--warn);
+    border-color: rgba(255,107,53,0.25);
+  }
+
+  /* Meta info */
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .meta-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+
+  .meta-item .meta-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .meta-item .meta-val {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  /* Raw text */
+  .raw-text-block {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.8;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  /* Error */
+  .error-box {
+    background: rgba(255,107,53,0.08);
+    border: 1px solid rgba(255,107,53,0.3);
+    border-radius: 8px;
+    padding: 16px 20px;
+    color: var(--warn);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    display: none;
+    margin-top: 20px;
+  }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .result-badge {
+    background: rgba(0,212,170,0.1);
+    border: 1px solid rgba(0,212,170,0.3);
+    color: var(--accent);
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+  }
+
+  footer {
+    margin-top: 60px;
+    text-align: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    opacity: 0.5;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="badge">GPT-4o Vision</div>
+    <h1>藥袋辨識系統</h1>
+    <p class="subtitle">// 上傳藥袋圖片 → 自動解析藥品資訊</p>
+  </header>
+
+  <!-- Upload Zone -->
+  <div class="upload-zone" id="dropZone">
+    <span class="upload-icon">💊</span>
+    <h3>拖曳藥袋圖片至此</h3>
+    <p>或點擊選擇圖片 &nbsp;·&nbsp; 支援 JPG、PNG、WEBP</p>
+    <input type="file" id="fileInput" accept="image/*">
+  </div>
+
+  <div class="preview-container" id="previewContainer">
+    <img id="previewImg" src="" alt="預覽">
+    <button class="preview-clear" id="clearBtn">✕</button>
+  </div>
+
+  <button class="btn-analyze" id="analyzeBtn">⚡ 開始辨識</button>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>ANALYZING . . .</p>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="result-header">
+      <div class="section-title" style="margin-bottom:0; border:none;">辨識結果</div>
+      <div class="result-badge" id="medicineCount"></div>
+    </div>
+
+    <p class="section-title">藥品清單</p>
+    <div class="medicine-grid" id="medicineGrid"></div>
+
+    <p class="section-title" id="metaTitle" style="display:none">處方資訊</p>
+    <div class="meta-grid" id="metaGrid"></div>
+
+    <p class="section-title">原始識別文字</p>
+    <div class="raw-text-block" id="rawText"></div>
+  </div>
+
+  <footer>MEDICINE OCR · POWERED BY GPT-4o · NODE.JS</footer>
+</div>
+
+<script>
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const previewContainer = document.getElementById('previewContainer');
+const previewImg = document.getElementById('previewImg');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const loading = document.getElementById('loading');
+const results = document.getElementById('results');
+const errorBox = document.getElementById('errorBox');
+const clearBtn = document.getElementById('clearBtn');
+
+let selectedFile = null;
+
+dropZone.addEventListener('click', () => fileInput.click());
+
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropZone.classList.add('drag-over');
+});
+
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) loadPreview(file);
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) loadPreview(fileInput.files[0]);
+});
+
+clearBtn.addEventListener('click', () => {
+  selectedFile = null;
+  previewContainer.style.display = 'none';
+  analyzeBtn.style.display = 'none';
+  results.style.display = 'none';
+  errorBox.style.display = 'none';
+  fileInput.value = '';
+});
+
+function loadPreview(file) {
+  selectedFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    previewImg.src = e.target.result;
+    previewContainer.style.display = 'block';
+    analyzeBtn.style.display = 'block';
+    results.style.display = 'none';
+    errorBox.style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+analyzeBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+
+  analyzeBtn.disabled = true;
+  loading.style.display = 'block';
+  results.style.display = 'none';
+  errorBox.style.display = 'none';
+
+  const formData = new FormData();
+  formData.append('image', selectedFile);
+
+  try {
+    const res = await fetch('/analyze', { method: 'POST', body: formData });
+    const json = await res.json();
+
+    if (!res.ok || json.error) throw new Error(json.error || '辨識失敗');
+
+    renderResults(json.data);
+  } catch (err) {
+    errorBox.textContent = '⚠ ' + err.message;
+    errorBox.style.display = 'block';
+  } finally {
+    analyzeBtn.disabled = false;
+    loading.style.display = 'none';
+  }
+});
+
+function renderResults(data) {
+  if (data.error) {
+    errorBox.textContent = '⚠ ' + data.error;
+    errorBox.style.display = 'block';
+    return;
+  }
+
+  const grid = document.getElementById('medicineGrid');
+  grid.innerHTML = '';
+
+  const medicines = data.medicines || [];
+  document.getElementById('medicineCount').textContent =
+    `共 ${medicines.length} 種藥品`;
+
+  medicines.forEach((med, i) => {
+    const card = document.createElement('div');
+    card.className = 'medicine-card';
+    card.style.animationDelay = `${i * 80}ms`;
+
+    card.innerHTML = `
+      <div class="medicine-name">${med.name || '未知藥品'}</div>
+      ${med.dosage ? `
+      <div class="med-row">
+        <span class="med-label">劑量</span>
+        <span class="tag">${med.dosage}</span>
+      </div>` : ''}
+      ${med.frequency ? `
+      <div class="med-row">
+        <span class="med-label">頻率</span>
+        <span class="med-value">${med.frequency}</span>
+      </div>` : ''}
+      ${med.timing ? `
+      <div class="med-row">
+        <span class="med-label">時機</span>
+        <span class="med-value">${med.timing}</span>
+      </div>` : ''}
+      ${med.days ? `
+      <div class="med-row">
+        <span class="med-label">天數</span>
+        <span class="med-value">${med.days}</span>
+      </div>` : ''}
+      ${med.notes ? `
+      <div class="med-row" style="margin-top:12px">
+        <span class="tag warn">注意 ${med.notes}</span>
+      </div>` : ''}
+    `;
+    grid.appendChild(card);
+  });
+
+  // Meta info
+  const metaGrid = document.getElementById('metaGrid');
+  metaGrid.innerHTML = '';
+  const metaTitle = document.getElementById('metaTitle');
+  const metaFields = [
+    { key: 'patient_name', label: '病患' },
+    { key: 'hospital', label: '醫院' },
+    { key: 'doctor', label: '醫師' },
+    { key: 'date', label: '日期' },
+  ];
+
+  let hasAnyMeta = false;
+  metaFields.forEach(f => {
+    if (data[f.key]) {
+      hasAnyMeta = true;
+      const item = document.createElement('div');
+      item.className = 'meta-item';
+      item.innerHTML = `<div class="meta-label">${f.label}</div><div class="meta-val">${data[f.key]}</div>`;
+      metaGrid.appendChild(item);
+    }
+  });
+  metaTitle.style.display = hasAnyMeta ? 'block' : 'none';
+
+  document.getElementById('rawText').textContent = data.raw_text || '（無法取得原始文字）';
+
+  results.style.display = 'block';
+  results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
